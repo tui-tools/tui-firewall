@@ -93,6 +93,8 @@ func keyMsg(name string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyRight}
 	case "left":
 		return tea.KeyMsg{Type: tea.KeyLeft}
+	case "ctrl+s":
+		return tea.KeyMsg{Type: tea.KeyCtrlS}
 	default:
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)}
 	}
@@ -352,6 +354,106 @@ func TestAddRuleFormRejectsIncompleteSpec(t *testing.T) {
 	}
 	if len(fake.Log) != 0 {
 		t.Error("nothing may run")
+	}
+}
+
+func TestAddRuleFormEnterOnAChoiceFieldOpensThePicker(t *testing.T) {
+	a, fake := newTestApp(t, 100, 34)
+	send(t, a, "a")
+	a.form.setFieldForTest("ports", "8080")
+	a.form.focusKey("action")
+
+	send(t, a, "enter")
+	if a.mode != modePicker || a.pickerFor != pickerFormChoice {
+		t.Fatalf("enter on Action should open its picker, mode = %v", a.mode)
+	}
+	if len(fake.Log) != 0 {
+		t.Error("nothing may run")
+	}
+}
+
+func TestAddRuleFormCtrlSSubmitsFromAChoiceField(t *testing.T) {
+	// The form opens on Action, and Routed is the last choice field of the
+	// demo's ufw form: where a user filling it top to bottom starts, and where
+	// enter stops being a way out.
+	for _, key := range []string{"action", "routed"} {
+		t.Run(key, func(t *testing.T) {
+			a, fake := newTestApp(t, 100, 34)
+			send(t, a, "a")
+			a.form.setFieldForTest("ports", "8080")
+			a.form.focusKey(key)
+			if !a.form.activeIsChoice() {
+				t.Fatalf("%s should be a choice field", key)
+			}
+
+			send(t, a, "ctrl+s")
+			if a.mode != modeConfirm {
+				t.Fatalf("ctrl+s should open the confirm dialog, mode = %v", a.mode)
+			}
+			if !strings.Contains(a.confirm.Command, "ufw allow 8080") {
+				t.Errorf("unexpected preview:\n%s", a.confirm.Command)
+			}
+			if len(fake.Log) != 0 {
+				t.Error("nothing may run before the confirm")
+			}
+		})
+	}
+}
+
+func TestAddRuleFormCtrlSRefusesAnIncompleteSpec(t *testing.T) {
+	a, fake := newTestApp(t, 100, 34)
+	send(t, a, "a")
+
+	send(t, a, "ctrl+s")
+	if a.mode != modeForm {
+		t.Fatalf("an incomplete rule must keep the form open, mode = %v", a.mode)
+	}
+	if !strings.Contains(a.status, "at least") {
+		t.Errorf("status = %q, want an explanation", a.status)
+	}
+	if len(fake.Log) != 0 {
+		t.Error("nothing may run")
+	}
+}
+
+func TestAddRuleFormFooterFollowsTheActiveField(t *testing.T) {
+	a, _ := newTestApp(t, 100, 34)
+	send(t, a, "a")
+
+	a.form.focusKey("action")
+	out := a.View()
+	for _, want := range []string{"enter pick", "←/→ change", "ctrl+s save", "esc cancel"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("on a choice field the footer should say %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "enter submit") {
+		t.Errorf("on a choice field enter does not submit\n%s", out)
+	}
+
+	a.form.focusKey("ports")
+	out = a.View()
+	for _, want := range []string{"enter submit", "ctrl+s save", "esc cancel"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("on a text field the footer should say %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "enter pick") {
+		t.Errorf("on a text field enter does not pick\n%s", out)
+	}
+}
+
+func TestAddRuleFormFooterBreaksBetweenHints(t *testing.T) {
+	// The narrowest dialog the form draws: every hint must stay whole, its
+	// key on the same line as what it does.
+	a, _ := newTestApp(t, 30, 40)
+	send(t, a, "a")
+	a.form.focusKey("action")
+	out := a.View()
+	for _, want := range []string{"tab next", "←/→ change", "enter pick", "ctrl+s save", "esc cancel"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("a narrow footer should still carry %q whole\n%s", want, out)
+		}
 	}
 }
 

@@ -108,6 +108,61 @@ func TestEditKeyOpensThePrefilledFormAndReplaces(t *testing.T) {
 	}
 }
 
+func TestEditFormKeysMatchTheAddForm(t *testing.T) {
+	a, fake := newNftablesApp(t, 130, 30)
+	gotoView(t, a, inputView)
+	a.cursor = 4 // handle 14, the WAN ssh drop
+	send(t, a, "E")
+	if a.mode != modeForm || !a.editing {
+		t.Fatalf("E should open the edit form, mode = %v", a.mode)
+	}
+
+	// The footer follows the field in edit mode too.
+	a.form.focusKey("action")
+	if out := a.View(); !strings.Contains(out, "enter pick") ||
+		!strings.Contains(out, "ctrl+s save") {
+		t.Errorf("on a choice field the footer should offer pick and ctrl+s\n%s", out)
+	}
+	a.form.focusKey("ports")
+	if out := a.View(); !strings.Contains(out, "enter submit") ||
+		!strings.Contains(out, "ctrl+s save") {
+		t.Errorf("on a text field the footer should offer submit and ctrl+s\n%s", out)
+	}
+
+	// Enter on a choice field still opens its picker, and leaves the edit
+	// pending.
+	a.form.focusKey("action")
+	send(t, a, "enter")
+	if a.mode != modePicker || !a.editing {
+		t.Fatalf("enter on Action should open its picker, mode = %v", a.mode)
+	}
+	send(t, a, "esc")
+	if a.mode != modeForm || !a.editing {
+		t.Fatalf("leaving the picker should return to the edit form, mode = %v", a.mode)
+	}
+
+	// ctrl+s from that same choice field reaches the replace preview.
+	a.form.setFieldForTest("ports", "2222")
+	a.form.focusKey("action")
+	send(t, a, "ctrl+s")
+	if a.mode != modeConfirm {
+		t.Fatalf("ctrl+s should open the confirm dialog, mode = %v", a.mode)
+	}
+	for _, want := range []string{
+		"replace rule inet tui input handle 14", "tcp dport 2222",
+	} {
+		if !strings.Contains(a.confirm.Command, want) {
+			t.Errorf("the edit preview should carry %q:\n%s", want, a.confirm.Command)
+		}
+	}
+	if a.editing {
+		t.Error("submitting must clear the editing state")
+	}
+	if len(fake.Log) != 0 {
+		t.Error("nothing may run before the confirm")
+	}
+}
+
 func TestEditEscClearsTheEditingState(t *testing.T) {
 	a, _ := newNftablesApp(t, 130, 30)
 	gotoView(t, a, inputView)

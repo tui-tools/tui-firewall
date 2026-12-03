@@ -241,7 +241,7 @@ What is frozen is the contract a script or a habit can depend on:
 
 - the keys: every key the help screen (`?`) and [Keys](#keys) list, on every
   backend, and in the add rule form (`tab`, `shift+tab`, `←`/`→`, `enter`,
-  `esc`);
+  `ctrl+s`, `esc`);
 - the flags: `--backend`, `--check`, `--comment`, `--demo` (with
   `--demo=firewalld`, `--demo=iptables` and `--demo=nftables`), `--open`,
   `--report`, `--sudo`, `--theme` and `--version`, and the `TUI_FIREWALL_*`
@@ -483,9 +483,12 @@ firewall nor `sudo` is available, it says so and points at `--demo`.
 | `?` | Help |
 | `q` | Quit |
 
-In the **add rule** form: `tab` / `shift+tab` move between fields, `←`/`→`
-cycle a choice, `enter` opens a picker on a choice field and submits from a
-text field, `esc` cancels.
+In the **add rule** form (and the edit form, which is the same form): `tab` /
+`shift+tab` move between fields, `←`/`→` cycle a choice, `enter` opens a picker
+on a choice field and submits from a text field, `ctrl+s` submits from any
+field, `esc` cancels. The footer says what `enter` does on the field under the
+cursor. Submitting never applies anything by itself: it opens the preview, or
+stages the change when staging is on.
 
 ![Add rule form](docs/screenshots/tui-firewall-add.png)
 

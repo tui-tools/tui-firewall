@@ -576,6 +576,11 @@ func (a *app) handleForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		return a, a.submitForm()
+	case "ctrl+s":
+		// Enter on a choice field opens its picker, and most of the ufw form
+		// is choices, its first and last field included: the form needs a
+		// submit that works from wherever the cursor is.
+		return a, a.submitForm()
 	}
 	return a, a.form.updateActive(msg)
 }

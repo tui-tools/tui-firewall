@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/tui-tools/tui-firewall/internal/firewall"
 	"github.com/tui-tools/tui-kit/theme"
 	"github.com/tui-tools/tui-kit/ui"
@@ -394,14 +395,54 @@ func (f ruleForm) view(t theme.Theme, width, height int) string {
 	if help := f.fields[f.active].help; help != "" {
 		lines = append(lines, "", t.Muted.Render(help))
 	}
+	// The dialog width counts its padding, so the footer has that much less.
 	lines = append(lines, "",
-		t.Key.Render("tab")+t.KeyDesc.Render(" next    ")+
-			t.Key.Render("←/→")+t.KeyDesc.Render(" change    ")+
-			t.Key.Render("enter")+t.KeyDesc.Render(" pick/submit    ")+
-			t.Key.Render("esc")+t.KeyDesc.Render(" cancel"))
+		renderFormHints(t, f.hints(), inner-t.Dialog.GetHorizontalPadding()))
 
 	box := t.Dialog.Width(inner).Render(strings.Join(lines, "\n"))
 	return placeCenter(box, width, height)
+}
+
+// hints lists the form's keys for the field under the cursor. Enter does one
+// thing on a choice field and another on a text field, so the footer says
+// which one applies here, and ctrl+s, which submits from any field, is always
+// there.
+func (f ruleForm) hints() []ui.KeyHint {
+	hints := []ui.KeyHint{{Key: "tab", Desc: "next"}}
+	if f.activeIsChoice() {
+		hints = append(hints,
+			ui.KeyHint{Key: "←/→", Desc: "change"},
+			ui.KeyHint{Key: "enter", Desc: "pick"})
+	} else {
+		hints = append(hints, ui.KeyHint{Key: "enter", Desc: "submit"})
+	}
+	return append(hints,
+		ui.KeyHint{Key: "ctrl+s", Desc: "save"},
+		ui.KeyHint{Key: "esc", Desc: "cancel"})
+}
+
+// renderFormHints lays the hints out in as few lines as width allows. A line
+// only ever breaks between two hints, never inside one, so a narrow terminal
+// gets a second line rather than a key separated from what it does.
+func renderFormHints(t theme.Theme, hints []ui.KeyHint, width int) string {
+	const separator = "    "
+	var lines []string
+	line, used := "", 0
+	for _, h := range hints {
+		hint := t.Key.Render(h.Key) + t.KeyDesc.Render(" "+h.Desc)
+		cost := lipgloss.Width(hint)
+		if line != "" && used+len(separator)+cost > width {
+			lines = append(lines, line)
+			line, used = "", 0
+		}
+		if line != "" {
+			line += t.KeyDesc.Render(separator)
+			used += len(separator)
+		}
+		line += hint
+		used += cost
+	}
+	return strings.Join(append(lines, line), "\n")
 }
 
 // renderChoice draws a choice field with its cycling arrows.
